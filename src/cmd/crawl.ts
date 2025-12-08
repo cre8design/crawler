@@ -12,6 +12,6 @@ program
 
 		console.log("link")
 		for (const link of links) {
-			console.log(link.replace(url, ""))
+			console.log(link)
 		}
 	})

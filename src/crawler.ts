@@ -10,31 +10,30 @@ function logInfo(input: string) {
 	console.error("\x1b[33m" + input + "\x1b[0m")
 }
 
-export async function crawl(props: {
-	url: string
-	depthLimit?: number
-	debounceMs?: number
-}) {
-	const { depthLimit = 1000, debounceMs = 50 } = props
+export async function crawl(props: { url: string; debounceMs?: number }) {
+	const { debounceMs = 0 } = props
 
 	const baseUrl = new URL(props.url)
 	const host = "https://" + baseUrl.hostname + "/"
 	const queue = new Set<string>([baseUrl.toString()])
+	const result = new Set<string>()
 
 	const iterator = queue.values()
 	let entry = iterator.next()
 	let depth = 0 // Counter just for logging
 
-	while (entry.done === false && queue.size <= depthLimit) {
+	while (entry.done === false) {
 		const url = entry.value
 		depth++
 
+		// Log info
 		logInfo(`Crawling: "${url}"`)
-		logInfo(`Depth: ${depth}/${depthLimit}`)
-		logInfo(`Output: ${queue.size}`)
+		logInfo(`Pager: ${depth}/${queue.size}`)
+		logInfo(`Output: ${result.size}`)
 		logInfo(`Start in: ${debounceMs}ms`)
 		await timeout(debounceMs)
 
+		// Make Request
 		const [response, responseErr] = await wrap(axios.get(url.toString()))
 		if (responseErr !== null) {
 			console.error(
@@ -45,6 +44,7 @@ export async function crawl(props: {
 			continue
 		}
 
+		// Validate response
 		const contentType = response.headers["content-type"]
 
 		if (
@@ -60,6 +60,10 @@ export async function crawl(props: {
 			continue
 		}
 
+		// Add to result
+		result.add(response.request.res.responseUrl)
+
+		// Add to queue
 		const $ = cheerio.load(response.data)
 
 		const elements = [
@@ -91,7 +95,6 @@ export async function crawl(props: {
 			}
 
 			if (!queue.has(next)) {
-				logInfo(`-- Adding: ${next}`)
 				queue.add(next)
 			}
 		}
@@ -99,5 +102,5 @@ export async function crawl(props: {
 		entry = iterator.next()
 	}
 
-	return queue
+	return result
 }
